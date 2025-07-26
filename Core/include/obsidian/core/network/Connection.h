@@ -6,7 +6,6 @@
 #include "asio/ip/tcp.hpp"
 #include "asio/streambuf.hpp"
 
-#include "obsidian/core/Base.h"
 #include "obsidian/core/network/Packet.h"
 #include "obsidian/core/network/PacketHandler.h"
 #include "obsidian/core/network/buffer/ByteBuffer.h"
@@ -20,7 +19,7 @@ namespace mcx::net {
 	public:
 		Connection(asio::ip::tcp::socket&& socket);
 
-		void Send(Ref<Packet> packet);
+		void Send(std::shared_ptr<Packet> packet);
 		void Start();
 		void Tick();
 
@@ -33,19 +32,21 @@ namespace mcx::net {
 			m_PacketHandlers.Register<PacketType>(handler);
 		}
 
-		void HandlePacket(Ref<Packet> pkt);
+		void HandlePacket(std::shared_ptr<Packet> pkt) { m_PacketHandlers.Handle(pkt, *this); }
 
-		void WriteInt32(ByteBuffer& buffer, int32_t value);
-		void WriteString(ByteBuffer& buffer, const std::string& str);
+		void WriteInt32(ByteBuffer& buffer, int32_t value) const;
+		void WriteString(ByteBuffer& buffer, const std::string& str) const;
 	private:
 		void ReadHeader();
 		void ReadBody(int32_t length);
 
 		void DoSend();
 
-		ByteBuffer ExtractBuffer(const asio::streambuf& buffer, size_t length);
-		Ref<Packet> ExtractPacket(ByteBuffer& buffer);
+		static ByteBuffer ExtractBuffer(asio::streambuf& buffer, size_t length);
+		std::shared_ptr<Packet> ExtractPacket(ByteBuffer& buffer);
+
 		int32_t ReadVarIntFromStream();
+		int32_t ReadInt32FromStream();
 	private:
 		asio::ip::tcp::socket m_Socket;
 		asio::streambuf m_RecvBuffer;

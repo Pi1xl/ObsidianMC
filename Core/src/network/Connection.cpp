@@ -1,10 +1,12 @@
 #include "obsidian/core/network/Connection.h"
 
+#include <regex>
 #include <asio/read.hpp>
 #include <asio/write.hpp>
 #include <utility>
 
 #include "obsidian/core/Log.h"
+#include "obsidian/core/network/PacketRegistry.h"
 
 namespace mcx::net {
 
@@ -14,7 +16,7 @@ namespace mcx::net {
 		m_ReadBuffer.Clear();
 	}
 
-	void Connection::Send(Ref<Packet> packet)
+	void Connection::Send(std::shared_ptr<Packet> packet)
 	{
 		ByteBuffer buffer;
 		packet->Serialize(*this, buffer);
@@ -36,19 +38,26 @@ namespace mcx::net {
 		// TODO
 	}
 
-	void Connection::HandlePacket(Ref<Packet> pkt)
+	void Connection::WriteInt32(ByteBuffer& buffer, int32_t value) const
 	{
-		m_PacketHandlers.Handle(pkt, *this);
+		switch (m_Format)
+		{
+		case ProtocolFormat::Legacy:
+			buffer.WriteVarInt(value);
+		case ProtocolFormat::Obsidian:
+			buffer.WriteRawInt32(value);
+		}
 	}
 
-	void Connection::WriteInt32(ByteBuffer& buffer, int32_t value)
+	void Connection::WriteString(ByteBuffer& buffer, const std::string& str) const
 	{
-		// TODO
-	}
-
-	void Connection::WriteString(ByteBuffer& buffer, const std::string& str)
-	{
-		// TODO
+		switch (m_Format)
+		{
+		case ProtocolFormat::Legacy:
+			buffer.WriteVarString(str);
+		case ProtocolFormat::Obsidian:
+			buffer.WriteRawString(str);
+		}
 	}
 
 	void Connection::ReadHeader()
@@ -60,7 +69,17 @@ namespace mcx::net {
 			{
 				if (!ec)
 				{
-					int32_t packetLength = ReadVarIntFromStream();
+					int32_t packetLength;
+					switch (m_Format)
+					{
+					case ProtocolFormat::Legacy:
+						packetLength = ReadVarIntFromStream();
+						break;
+					case ProtocolFormat::Obsidian:
+						packetLength = ReadInt32FromStream();
+						break;
+					}
+
 					ReadBody(packetLength);
 				}
 				else
@@ -82,7 +101,7 @@ namespace mcx::net {
 				if (!ec)
 				{
 					ByteBuffer packetData = ExtractBuffer(m_RecvBuffer, length);
-					Ref<Packet> packet = DeserializePacket(packetData);
+					std::shared_ptr<Packet> packet = DeserializePacket(packetData);
 					HandlePacket(packet);
 					ReadHeader();
 				}
@@ -120,22 +139,59 @@ namespace mcx::net {
 			});
 	}
 
-	ByteBuffer Connection::ExtractBuffer(const asio::streambuf& buffer, size_t length)
+	ByteBuffer Connection::ExtractBuffer(asio::streambuf& buffer, size_t length)
 	{
-		// TODO
-		return ByteBuffer();
+		ByteBuffer result;
+		auto data = asio::buffer_cast<const uint8_t*>(buffer.data());
+
+		result.WriteBytes(data, length);
+		buffer.consume(length);
+
+		return result;
 	}
 
-	Ref<Packet> Connection::ExtractPacket(ByteBuffer& buffer)
+	std::shared_ptr<Packet> Connection::ExtractPacket(ByteBuffer& buffer)
 	{
-		// TODO
-		return nullptr;
+		PacketID id;
+		switch (m_Format)
+		{
+			case ProtocolFormat::Legacy: id = buffer.ReadVarInt(); break;
+			case ProtocolFormat::Obsidian: id = buffer.ReadRawInt32(); break;
+		}
+
+		auto packet = PacketRegistry::Create(m_Phase, m_Side, id);
+
+		if (!packet) return nullptr;
+
+		packet->Deserialize(*this, buffer);
+		return packet;
 	}
 
 	int32_t Connection::ReadVarIntFromStream()
 	{
-		// TODO
-		return 0;
+		const auto* data = asio::buffer_cast<const uint8_t*>(m_RecvBuffer.data());
+		int32_t value = 0;
+		int position = 0;
+		uint8_t currentByte;
+		do
+		{
+			currentByte = data[position];
+			value |= (currentByte & 0x7F) << (position * 7);
+			++position;
+			if (position > 5)
+			{
+				MCX_CORE_ERROR("[NET] Error reading varint from stream: {}", data[position]);
+				throw std::runtime_error("VarInt too long");
+			}
+		}
+		while ((currentByte & 0x80) != 0);
+
+		m_RecvBuffer.consume(position);
+		return value;
+	}
+
+	int32_t Connection::ReadInt32FromStream()
+	{
 	}
 
 }

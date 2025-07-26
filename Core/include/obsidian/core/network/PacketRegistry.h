@@ -1,7 +1,6 @@
 #pragma once
 
 #include <functional>
-#include "obsidian/core/Base.h"
 #include "obsidian/core/network/Packet.h"
 #include "obsidian/core/network/protocol/Protocol.h"
 
@@ -23,36 +22,29 @@ struct std::hash<mcx::net::PacketKey>
 {
 	size_t operator()(const mcx::net::PacketKey& k) const noexcept
 	{
-		return static_cast<size_t>(k.Phase) << 16 ^
-			static_cast<size_t>(k.Side) << 8 ^
-			static_cast<size_t>(k.ID);
+		return static_cast<size_t>(k.Phase) << 24
+			| static_cast<size_t>(k.Side) << 16
+			| static_cast<size_t>(k.ID);
 	}
 };
 
-namespace mcx::net {
+namespace mcx::net::registry {
 
-	class PacketRegistry
+	using PacketFactory = std::function<std::shared_ptr<Packet>()>;
+
+	inline std::unordered_map<PacketKey, PacketFactory> packetRegistry;
+
+	// Only for internal use, do not call directly.
+	void RegisterPacket(ProtocolPhase phase, ProtocolSide side, PacketID id, PacketFactory factory);
+
+	template<Packet_t T>
+	static void Register(ProtocolPhase phase, ProtocolSide side, PacketID id)
 	{
-	public:
-		using PacketFactory = std::function<Ref<Packet>()>;
+		RegisterPacket(phase, side, id, [] { return std::make_shared<T>(); });
+	}
 
-		template<Packet_t T>
-		void Register(ProtocolPhase phase, ProtocolSide side, PacketID id)
-		{
-			PacketKey key{ phase, side, id };
-			if (m_Registry.contains(key))
-				throw std::runtime_error("Packet with the same key already exists in the registry");
-
-			m_Registry[key] = [] {
-				return MakeScope<T>();
-			};
-		}
-
-		Ref<Packet> Create(ProtocolPhase phase, ProtocolSide side, PacketID id) const;
-
-		bool IsRegistered(ProtocolPhase phase, ProtocolSide side, PacketID id) const;
-	private:
-		std::unordered_map<PacketKey, PacketFactory> m_Registry;
-	};
+	std::shared_ptr<Packet> Create(ProtocolPhase phase, ProtocolSide side, PacketID id);
+	bool IsRegistered(ProtocolPhase phase, ProtocolSide side, PacketID id);
+	void RegisterAll();
 
 }
