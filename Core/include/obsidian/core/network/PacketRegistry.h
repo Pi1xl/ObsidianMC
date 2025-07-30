@@ -65,4 +65,6 @@ namespace mcx::net::registry {
 		RegisterSharedPacket(info);
 	}
 
+	void RegisterAll();
+
 }

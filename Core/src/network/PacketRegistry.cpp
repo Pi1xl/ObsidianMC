@@ -47,4 +47,10 @@ namespace mcx::net::registry {
 		it->second->Handler(packet, conn);
 	}
 
+	void RegisterAll()
+	{
+		// TODO
+	}
+
+
 }

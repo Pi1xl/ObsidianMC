@@ -35,7 +35,12 @@ namespace mcx::net {
 
 	void Connection::Tick()
 	{
-		// TODO
+		if (!IsConnected()) {
+			Disconnect();
+			return;
+		}
+
+		DoSend();
 	}
 
 	void Connection::WriteInt32(ByteBuffer& buffer, int32_t value) const
@@ -44,8 +49,10 @@ namespace mcx::net {
 		{
 		case ProtocolFormat::Legacy:
 			buffer.WriteVarInt(value);
+			break;
 		case ProtocolFormat::Obsidian:
 			buffer.WriteRawInt32(value);
+			break;
 		}
 	}
 
@@ -55,16 +62,57 @@ namespace mcx::net {
 		{
 		case ProtocolFormat::Legacy:
 			buffer.WriteVarString(str);
+			break;
 		case ProtocolFormat::Obsidian:
 			buffer.WriteRawString(str);
+			break;
+		}
+	}
+
+	bool Connection::IsConnected() const
+	{
+		return m_Socket.is_open();
+	}
+
+	void Connection::Disconnect()
+	{
+		if (m_IsDisconnected)
+			return;
+
+		m_IsDisconnected = true;
+
+		if (IsConnected())
+		{
+			asio::error_code ec;
+			m_Socket.shutdown(asio::ip::tcp::socket::shutdown_both, ec);
+			m_Socket.close(ec);
+
+			if (ec)
+				MCX_CORE_ERROR("[NET] Error during disconnect: {}", ec.message());
+			else
+				MCX_CORE_INFO("[NET] Connection closed gracefully.");
 		}
 	}
 
 	void Connection::ReadHeader()
 	{
+		switch (m_Format)
+		{
+			case ProtocolFormat::Legacy:
+				ReadHeaderWith(asio::transfer_at_least(1));
+				break;
+			case ProtocolFormat::Obsidian:
+				ReadHeaderWith(asio::transfer_exactly(4));
+				break;
+		}
+	}
+
+	template<typename CompletionCondition>
+	void Connection::ReadHeaderWith(CompletionCondition condition)
+	{
 		auto self = shared_from_this();
 		asio::async_read(m_Socket, m_RecvBuffer,
-			asio::transfer_exactly(1),
+			condition,
 			[this, self](std::error_code ec, size_t length)
 			{
 				if (!ec)

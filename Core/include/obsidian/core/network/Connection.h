@@ -39,9 +39,15 @@ namespace mcx::net {
 
 		ProtocolPhase GetPhase() const { return m_Phase; }
 		ProtocolSide GetSide() const { return m_Side; }
+
+		bool IsConnected() const;
+		void Disconnect();
 	private:
 		void ReadHeader();
 		void ReadBody(int32_t length);
+
+		template<typename CompletionCondition>
+		void ReadHeaderWith(CompletionCondition condition);
 
 		void DoSend();
 
@@ -64,6 +70,8 @@ namespace mcx::net {
 
 		std::deque<std::vector<uint8_t>> m_SendQueue;
 		bool m_IsSending = false;
+
+		bool m_IsDisconnected = false;
 	};
 
 }
