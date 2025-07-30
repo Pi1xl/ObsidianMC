@@ -69,7 +69,7 @@ namespace mcx::net {
 			{
 				if (!ec)
 				{
-					int32_t packetLength;
+					int32_t packetLength = 0;
 					switch (m_Format)
 					{
 					case ProtocolFormat::Legacy:
@@ -101,8 +101,8 @@ namespace mcx::net {
 				if (!ec)
 				{
 					ByteBuffer packetData = ExtractBuffer(m_RecvBuffer, length);
-					std::shared_ptr<Packet> packet = DeserializePacket(packetData);
-					HandlePacket(packet);
+					auto [ID, Packet] = ExtractPacket(packetData);
+					HandlePacket(Packet, ID);
 					ReadHeader();
 				}
 				else {
@@ -150,21 +150,26 @@ namespace mcx::net {
 		return result;
 	}
 
-	std::shared_ptr<Packet> Connection::ExtractPacket(ByteBuffer& buffer)
+	DeserializedPacket Connection::ExtractPacket(ByteBuffer& buffer) const
 	{
-		PacketID id;
+		PacketID id = PACKET_ID_NONE;
 		switch (m_Format)
 		{
 			case ProtocolFormat::Legacy: id = buffer.ReadVarInt(); break;
 			case ProtocolFormat::Obsidian: id = buffer.ReadRawInt32(); break;
 		}
 
-		auto packet = PacketRegistry::Create(m_Phase, m_Side, id);
+		auto packet = registry::CreatePacket(m_Format, m_Phase, m_Side, id);
 
-		if (!packet) return nullptr;
+		if (!packet)
+		{
+			MCX_CORE_WARN("[NET] Received unknown packet ID: 0x{:X} in format: {}, phase: {}, side: {}",
+				id, static_cast<int>(m_Format), static_cast<int>(m_Phase), static_cast<int>(m_Side));
+			return { PACKET_ID_NONE, nullptr };
+		}
 
 		packet->Deserialize(*this, buffer);
-		return packet;
+		return { id, packet };
 	}
 
 	int32_t Connection::ReadVarIntFromStream()
@@ -192,6 +197,17 @@ namespace mcx::net {
 
 	int32_t Connection::ReadInt32FromStream()
 	{
+		const auto* data = asio::buffer_cast<const uint8_t*>(m_RecvBuffer.data());
+		if (m_RecvBuffer.size() < sizeof(int32_t))
+		{
+			MCX_CORE_ERROR("[NET] Error reading int32 from stream: insufficient data");
+			throw std::runtime_error("Insufficient data for int32");
+		}
+
+		int32_t value = 0;
+		std::memcpy(&value, data, sizeof(int32_t));
+		m_RecvBuffer.consume(sizeof(int32_t));
+		return value;
 	}
 
 }

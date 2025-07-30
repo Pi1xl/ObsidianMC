@@ -1,10 +1,14 @@
 #pragma once
 
 #include <functional>
+#include <memory>
+
 #include "obsidian/core/network/Packet.h"
 #include "obsidian/core/network/protocol/Protocol.h"
 
 namespace mcx::net {
+
+	class Connection;
 
 	struct PacketKey
 	{
@@ -14,6 +18,8 @@ namespace mcx::net {
 
 		bool operator==(const PacketKey& other) const = default;
 	};
+
+	constexpr PacketID PACKET_ID_NONE = static_cast<PacketID>(-1);
 
 }
 
@@ -30,21 +36,33 @@ struct std::hash<mcx::net::PacketKey>
 
 namespace mcx::net::registry {
 
-	using PacketFactory = std::function<std::shared_ptr<Packet>()>;
+	struct PacketFormatInfo
+	{
+		PacketID LegacyID = PACKET_ID_NONE;
+		PacketID ObsidianID = PACKET_ID_NONE;
+		ProtocolPhase Phase;
+		ProtocolSide Side;
+		std::function<void(std::shared_ptr<Packet>, Connection&)> Handler;
+		std::function<std::shared_ptr<Packet>()> Factory;
+	};
 
-	inline std::unordered_map<PacketKey, PacketFactory> packetRegistry;
-
-	// Only for internal use, do not call directly.
-	void RegisterPacket(ProtocolPhase phase, ProtocolSide side, PacketID id, PacketFactory factory);
+	void RegisterSharedPacket(std::shared_ptr<PacketFormatInfo> info);
+	std::shared_ptr<Packet> CreatePacket(ProtocolFormat format, ProtocolPhase phase, ProtocolSide side, PacketID id);
+	void HandlePacket(Connection& conn, std::shared_ptr<Packet> packet, PacketID id);
 
 	template<Packet_t T>
-	static void Register(ProtocolPhase phase, ProtocolSide side, PacketID id)
+	void RegisterPacket(PacketID legacyID, PacketID obsidianID, ProtocolPhase phase, ProtocolSide side,
+		std::function<void(std::shared_ptr<T>, Connection&)> handler)
 	{
-		RegisterPacket(phase, side, id, [] { return std::make_shared<T>(); });
-	}
+		auto info = std::make_shared<PacketFormatInfo>();
+		info->LegacyID = legacyID;
+		info->ObsidianID = obsidianID;
+		info->Phase = phase;
+		info->Side = side;
+		info->Handler = std::move(handler);
+		info->Factory = [] { return std::make_shared<T>(); };
 
-	std::shared_ptr<Packet> Create(ProtocolPhase phase, ProtocolSide side, PacketID id);
-	bool IsRegistered(ProtocolPhase phase, ProtocolSide side, PacketID id);
-	void RegisterAll();
+		RegisterSharedPacket(info);
+	}
 
 }

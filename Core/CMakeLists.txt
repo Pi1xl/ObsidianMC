@@ -5,8 +5,8 @@ add_library(ObsidianCore
 )
 
 target_include_directories(ObsidianCore PUBLIC include)
-target_link_libraries(ObsidianCore PUBLIC glm spdlog::spdlog nlohmann_json asio)
+target_link_libraries(ObsidianCore PUBLIC glm spdlog::spdlog nlohmann_json)
 
-target_include_directories(ObsidianCore PUBLIC
+target_include_directories(ObsidianCore PRIVATE
     ${asio_SOURCE_DIR}/asio/include
 )
