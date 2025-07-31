@@ -19,8 +19,6 @@ namespace mcx::net {
 		bool operator==(const PacketKey& other) const = default;
 	};
 
-	constexpr PacketID PACKET_ID_NONE = static_cast<PacketID>(-1);
-
 }
 
 template<>
@@ -38,8 +36,7 @@ namespace mcx::net::registry {
 
 	struct PacketFormatInfo
 	{
-		PacketID LegacyID = PACKET_ID_NONE;
-		PacketID ObsidianID = PACKET_ID_NONE;
+		PacketID ID = PACKET_ID_NONE;
 		ProtocolPhase Phase;
 		ProtocolSide Side;
 		std::function<void(std::shared_ptr<Packet>, Connection&)> Handler;
@@ -47,19 +44,26 @@ namespace mcx::net::registry {
 	};
 
 	void RegisterSharedPacket(std::shared_ptr<PacketFormatInfo> info);
-	std::shared_ptr<Packet> CreatePacket(ProtocolFormat format, ProtocolPhase phase, ProtocolSide side, PacketID id);
+	std::shared_ptr<Packet> CreatePacket(ProtocolPhase phase, ProtocolSide side, PacketID id);
 	void HandlePacket(Connection& conn, std::shared_ptr<Packet> packet, PacketID id);
 
-	template<Packet_t T>
-	void RegisterPacket(PacketID legacyID, PacketID obsidianID, ProtocolPhase phase, ProtocolSide side,
-		std::function<void(std::shared_ptr<T>, Connection&)> handler)
+	template<Packet_t T, typename Callable>
+	void RegisterPacket(ProtocolPhase phase, ProtocolSide side, Callable&& handler)
 	{
 		auto info = std::make_shared<PacketFormatInfo>();
-		info->LegacyID = legacyID;
-		info->ObsidianID = obsidianID;
+		info->ID = T::ID;
 		info->Phase = phase;
 		info->Side = side;
-		info->Handler = std::move(handler);
+
+		// Wrap the handler to match the base signature
+		info->Handler = [handler = std::forward<Callable>(handler)](std::shared_ptr<Packet> basePtr, Connection& conn) {
+			auto derivedPtr = std::dynamic_pointer_cast<T>(basePtr);
+			if (derivedPtr)
+				handler(derivedPtr, conn);
+			else
+				throw std::runtime_error("Invalid packet type in handler for ID: " + std::to_string(T::ID));
+		};
+
 		info->Factory = [] { return std::make_shared<T>(); };
 
 		RegisterSharedPacket(info);

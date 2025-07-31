@@ -24,44 +24,36 @@ namespace mcx::net {
 	{
 	public:
 		Connection(asio::ip::tcp::socket&& socket);
+		~Connection();
 
 		void Send(std::shared_ptr<Packet> packet);
 		void Start();
 		void Tick();
 
-		ProtocolFormat GetFormat() const { return m_Format; }
-		void SetFormat(ProtocolFormat format) { m_Format = format; }
-
 		void HandlePacket(std::shared_ptr<Packet> pkt, PacketID id) { registry::HandlePacket(*this, pkt, id); }
-
-		void WriteInt32(ByteBuffer& buffer, int32_t value) const;
-		void WriteString(ByteBuffer& buffer, const std::string& str) const;
 
 		ProtocolPhase GetPhase() const { return m_Phase; }
 		ProtocolSide GetSide() const { return m_Side; }
 
 		bool IsConnected() const;
 		void Disconnect();
+
+		std::string GetRemoteAddress() const;
 	private:
 		void ReadHeader();
 		void ReadBody(int32_t length);
-
-		template<typename CompletionCondition>
-		void ReadHeaderWith(CompletionCondition condition);
 
 		void DoSend();
 
 		static ByteBuffer ExtractBuffer(asio::streambuf& buffer, size_t length);
 		DeserializedPacket ExtractPacket(ByteBuffer& buffer) const;
 
-		int32_t ReadVarIntFromStream();
 		int32_t ReadInt32FromStream();
 	private:
 		asio::ip::tcp::socket m_Socket;
 		asio::streambuf m_RecvBuffer;
 		ByteBuffer m_ReadBuffer;
 
-		ProtocolFormat m_Format = ProtocolFormat::Legacy;
 		ProtocolPhase m_Phase = ProtocolPhase::Handshake;
 		ProtocolSide m_Side = ProtocolSide::Clientbound;
 

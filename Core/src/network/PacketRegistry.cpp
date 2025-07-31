@@ -3,32 +3,32 @@
 #include "obsidian/core/Log.h"
 #include "obsidian/core/network/Connection.h"
 
+#include "obsidian/core/network/packets/PingPacket.h"
+
 namespace mcx::net::registry {
 
-	static std::unordered_map<PacketKey, std::shared_ptr<PacketFormatInfo>> legacyRegistry;
-	static std::unordered_map<PacketKey, std::shared_ptr<PacketFormatInfo>> obsidianRegistry;
+	static std::unordered_map<PacketKey, std::shared_ptr<PacketFormatInfo>> registry;
 
 	void RegisterSharedPacket(std::shared_ptr<PacketFormatInfo> info)
 	{
-		if (info->LegacyID != PACKET_ID_NONE)
-		{
-			PacketKey key{ info->Phase, info->Side, info->LegacyID };
-			if (legacyRegistry.contains(key))
-				throw std::runtime_error("Duplicate packet registration in legacy format");
-			legacyRegistry[key] = info;
+		if (info->ID == PACKET_ID_NONE)
+			throw std::runtime_error("Packet ID cannot be PACKET_ID_NONE");
+
+		PacketKey key{ info->Phase, info->Side, info->ID };
+		if (registry.contains(key)) {
+			MCX_CORE_ERROR("Packet already registered: {} {} ID: 0x{:X}",
+				ToString(info->Side), ToString(info->Phase), info->ID);
+
+			throw std::runtime_error("Packet already registered");
 		}
-		if (info->ObsidianID != PACKET_ID_NONE)
-		{
-			PacketKey key{ info->Phase, info->Side, info->ObsidianID };
-			if (obsidianRegistry.contains(key))
-				throw std::runtime_error("Duplicate packet registration in Obsidian format");
-			obsidianRegistry[key] = info;
-		}
+
+		registry[key] = info;
+		MCX_CORE_INFO("Registered {} {} packet with ID 0x{:X}",
+			ToString(info->Side), ToString(info->Phase), info->ID);
 	}
 
-	std::shared_ptr<Packet> CreatePacket(ProtocolFormat format, ProtocolPhase phase, ProtocolSide side, PacketID id)
+	std::shared_ptr<Packet> CreatePacket(ProtocolPhase phase, ProtocolSide side, PacketID id)
 	{
-		const auto& registry = format == ProtocolFormat::Legacy ? legacyRegistry : obsidianRegistry;
 		PacketKey key{ phase, side, id };
 		auto it = registry.find(key);
 		if (it == registry.end())
@@ -38,7 +38,6 @@ namespace mcx::net::registry {
 
 	void HandlePacket(Connection& conn, std::shared_ptr<Packet> packet, PacketID id)
 	{
-		const auto& registry = conn.GetFormat() == ProtocolFormat::Legacy ? legacyRegistry : obsidianRegistry;
 		PacketKey key{ conn.GetPhase(), conn.GetSide(), id };
 		auto it = registry.find(key);
 		if (it == registry.end())
@@ -49,8 +48,17 @@ namespace mcx::net::registry {
 
 	void RegisterAll()
 	{
-		// TODO
-	}
+		RegisterPacket<PingPacket>(ProtocolPhase::Status, ProtocolSide::Serverbound,
+			[](std::shared_ptr<PingPacket> packet, Connection& conn) {
+				auto pong = std::make_shared<PongPacket>();
+				pong->Timestamp = packet->Timestamp;
+				conn.Send(pong);
+			});
 
+		RegisterPacket<PongPacket>(ProtocolPhase::Status, ProtocolSide::Clientbound,
+			[](std::shared_ptr<PongPacket> packet, Connection& conn) {
+				MCX_CORE_INFO("Received Pong with timestamp: {}", packet->Timestamp);
+			});
+	}
 
 }

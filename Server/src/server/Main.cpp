@@ -1,10 +1,12 @@
-#include "obsidian/server/network/ServerNetworkManager.h"
-
 #include <thread>
 
 #include "obsidian/core/Log.h"
+#include "obsidian/server/network/ServerNetworkManager.h"
 
-int main() {
+int main()
+{
+	mcx::Logger::Init();
+
 	asio::io_context context;
 	mcx::server::ServerNetworkManager server(context, 25565);
 

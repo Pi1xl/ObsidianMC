@@ -16,15 +16,32 @@ namespace mcx::net {
 		m_ReadBuffer.Clear();
 	}
 
+	Connection::~Connection()
+	{
+		Disconnect();
+	}
+
 	void Connection::Send(std::shared_ptr<Packet> packet)
 	{
-		ByteBuffer buffer;
-		packet->Serialize(*this, buffer);
-		auto data = buffer.Data();
+		// Serialize actual packet content
+		ByteBuffer content;
+		packet->Serialize(*this, content);
 
-		m_SendQueue.emplace_back(std::move(data));
+		// Create full packet buffer (with ID)
+		ByteBuffer withID;
+		withID.WriteInt32(packet->GetID());
+		withID.Append(content);
 
-		if (!m_IsSending)
+		// Add length prefix
+		ByteBuffer full;
+		full.WriteInt32(static_cast<int32_t>(withID.Size()));
+		full.Append(withID);
+
+		// Queue for send
+		bool wasEmpty = m_SendQueue.empty();
+		m_SendQueue.emplace_back(std::move(full.Data()));
+
+		if (wasEmpty && !m_IsSending)
 			DoSend();
 	}
 
@@ -41,32 +58,6 @@ namespace mcx::net {
 		}
 
 		DoSend();
-	}
-
-	void Connection::WriteInt32(ByteBuffer& buffer, int32_t value) const
-	{
-		switch (m_Format)
-		{
-		case ProtocolFormat::Legacy:
-			buffer.WriteVarInt(value);
-			break;
-		case ProtocolFormat::Obsidian:
-			buffer.WriteRawInt32(value);
-			break;
-		}
-	}
-
-	void Connection::WriteString(ByteBuffer& buffer, const std::string& str) const
-	{
-		switch (m_Format)
-		{
-		case ProtocolFormat::Legacy:
-			buffer.WriteVarString(str);
-			break;
-		case ProtocolFormat::Obsidian:
-			buffer.WriteRawString(str);
-			break;
-		}
 	}
 
 	bool Connection::IsConnected() const
@@ -94,39 +85,22 @@ namespace mcx::net {
 		}
 	}
 
-	void Connection::ReadHeader()
+	std::string Connection::GetRemoteAddress() const
 	{
-		switch (m_Format)
-		{
-			case ProtocolFormat::Legacy:
-				ReadHeaderWith(asio::transfer_at_least(1));
-				break;
-			case ProtocolFormat::Obsidian:
-				ReadHeaderWith(asio::transfer_exactly(4));
-				break;
-		}
+		return m_Socket.remote_endpoint().address().to_string() + ":" +
+			std::to_string(m_Socket.remote_endpoint().port());
 	}
 
-	template<typename CompletionCondition>
-	void Connection::ReadHeaderWith(CompletionCondition condition)
+	void Connection::ReadHeader()
 	{
 		auto self = shared_from_this();
 		asio::async_read(m_Socket, m_RecvBuffer,
-			condition,
+			asio::transfer_exactly(4),
 			[this, self](std::error_code ec, size_t length)
 			{
 				if (!ec)
 				{
-					int32_t packetLength = 0;
-					switch (m_Format)
-					{
-					case ProtocolFormat::Legacy:
-						packetLength = ReadVarIntFromStream();
-						break;
-					case ProtocolFormat::Obsidian:
-						packetLength = ReadInt32FromStream();
-						break;
-					}
+					int32_t packetLength = ReadInt32FromStream();
 
 					ReadBody(packetLength);
 				}
@@ -163,10 +137,15 @@ namespace mcx::net {
 
 	void Connection::DoSend()
 	{
+		if (m_SendQueue.empty()) {
+			m_IsSending = false;
+			return;
+		}
+
 		m_IsSending = true;
 		auto& data = m_SendQueue.front();
-
 		auto self = shared_from_this();
+
 		asio::async_write(m_Socket,
 			asio::buffer(data),
 			[this, self](std::error_code ec, size_t)
@@ -200,47 +179,19 @@ namespace mcx::net {
 
 	DeserializedPacket Connection::ExtractPacket(ByteBuffer& buffer) const
 	{
-		PacketID id = PACKET_ID_NONE;
-		switch (m_Format)
-		{
-			case ProtocolFormat::Legacy: id = buffer.ReadVarInt(); break;
-			case ProtocolFormat::Obsidian: id = buffer.ReadRawInt32(); break;
-		}
+		PacketID id = buffer.ReadInt32();
 
-		auto packet = registry::CreatePacket(m_Format, m_Phase, m_Side, id);
+		auto packet = registry::CreatePacket(m_Phase, m_Side, id);
 
 		if (!packet)
 		{
-			MCX_CORE_WARN("[NET] Received unknown packet ID: 0x{:X} in format: {}, phase: {}, side: {}",
-				id, static_cast<int>(m_Format), static_cast<int>(m_Phase), static_cast<int>(m_Side));
+			MCX_CORE_WARN("[NET] Received unknown packet ID: 0x{:X}, phase: {}, side: {}",
+				id, static_cast<int>(m_Phase), static_cast<int>(m_Side));
 			return { PACKET_ID_NONE, nullptr };
 		}
 
 		packet->Deserialize(*this, buffer);
 		return { id, packet };
-	}
-
-	int32_t Connection::ReadVarIntFromStream()
-	{
-		const auto* data = asio::buffer_cast<const uint8_t*>(m_RecvBuffer.data());
-		int32_t value = 0;
-		int position = 0;
-		uint8_t currentByte;
-		do
-		{
-			currentByte = data[position];
-			value |= (currentByte & 0x7F) << (position * 7);
-			++position;
-			if (position > 5)
-			{
-				MCX_CORE_ERROR("[NET] Error reading varint from stream: {}", data[position]);
-				throw std::runtime_error("VarInt too long");
-			}
-		}
-		while ((currentByte & 0x80) != 0);
-
-		m_RecvBuffer.consume(position);
-		return value;
 	}
 
 	int32_t Connection::ReadInt32FromStream()

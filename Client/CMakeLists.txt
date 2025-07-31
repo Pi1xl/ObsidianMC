@@ -1,4 +1,5 @@
 add_library(ObsidianClientLib
+    src/network/ClientNetworkManager.cpp
     src/ClientApp.cpp
     src/ClientStub.cpp
 )

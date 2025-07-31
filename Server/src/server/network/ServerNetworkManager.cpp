@@ -1,5 +1,6 @@
 #include "obsidian/server/network/ServerNetworkManager.h"
 
+#include "obsidian/core/Log.h"
 #include "obsidian/core/network/PacketRegistry.h"
 
 namespace mcx::server {
@@ -14,17 +15,25 @@ namespace mcx::server {
 	{
 		net::registry::RegisterAll();
 		AcceptNext();
+
+		MCX_CORE_INFO("[Server] Network manager started, listening on port {0}", m_Acceptor.local_endpoint().port());
 	}
 
 	void ServerNetworkManager::AcceptNext()
 	{
 		m_Acceptor.async_accept([this](std::error_code ec, asio::ip::tcp::socket socket)
 		{
-			if (!ec) {
-				auto conn = std::make_unique<net::Connection>(std::move(socket));
-				conn->SetFormat(net::ProtocolFormat::Legacy); // Temporary default
+			if (ec)
+			{
+				MCX_CORE_ERROR("[Server] Accept error: {}", ec.message());
+			}
+			else
+			{
+				auto conn = std::make_shared<net::Connection>(std::move(socket));
 				conn->Start();
 				m_Connections.emplace_back(std::move(conn));
+
+				MCX_CORE_INFO("[Server] New connection accepted: {0}", m_Connections.back()->GetRemoteAddress());
 			}
 			AcceptNext();
 		});
@@ -39,6 +48,8 @@ namespace mcx::server {
 			{
 				conn->Disconnect();
 				it = m_Connections.erase(it);
+
+				MCX_CORE_INFO("[Server] Connection closed: {0}", conn->GetRemoteAddress());
 			}
 			else
 			{
@@ -46,6 +57,17 @@ namespace mcx::server {
 				++it;
 			}
 		}
+	}
+
+	void ServerNetworkManager::Stop()
+	{
+		for (auto& conn : m_Connections)
+			conn->Disconnect();
+
+		m_Connections.clear();
+		m_Acceptor.close();
+
+		MCX_CORE_INFO("[Server] Network manager stopped");
 	}
 
 }

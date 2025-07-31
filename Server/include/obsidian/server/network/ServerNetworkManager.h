@@ -22,7 +22,7 @@ namespace mcx::server {
 	private:
 		asio::io_context& m_Context;
 		asio::ip::tcp::acceptor m_Acceptor;
-		std::vector<std::unique_ptr<net::Connection>> m_Connections;
+		std::vector<std::shared_ptr<net::Connection>> m_Connections;
 	};
 
 }
