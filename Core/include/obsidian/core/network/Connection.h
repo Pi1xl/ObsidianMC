@@ -14,12 +14,6 @@
 
 namespace mcx::net {
 
-	struct DeserializedPacket
-	{
-		PacketID ID;
-		std::shared_ptr<Packet> Packet;
-	};
-
 	class Connection : public std::enable_shared_from_this<Connection>
 	{
 	public:
@@ -30,10 +24,13 @@ namespace mcx::net {
 		void Start();
 		void Tick();
 
-		void HandlePacket(std::shared_ptr<Packet> pkt, PacketID id) { registry::HandlePacket(*this, pkt, id); }
+		void HandlePacket(std::shared_ptr<Packet> pkt) { registry::HandlePacket(*this, pkt); }
 
 		ProtocolPhase GetPhase() const { return m_Phase; }
+		void SetPhase(ProtocolPhase phase) { m_Phase = phase; }
+
 		ProtocolSide GetSide() const { return m_Side; }
+		void SetSide(ProtocolSide side) { m_Side = side; }
 
 		bool IsConnected() const;
 		void Disconnect();
@@ -46,7 +43,7 @@ namespace mcx::net {
 		void DoSend();
 
 		static ByteBuffer ExtractBuffer(asio::streambuf& buffer, size_t length);
-		DeserializedPacket ExtractPacket(ByteBuffer& buffer) const;
+		std::shared_ptr<Packet> ExtractPacket(ByteBuffer& buffer) const;
 
 		int32_t ReadInt32FromStream();
 	private:

@@ -8,6 +8,7 @@ namespace mcx::client {
 	ClientNetworkManager::ClientNetworkManager(asio::io_context& context)
 		: m_Context(context)
 	{
+		net::registry::RegisterPackets<net::ProtocolSide::Clientbound>();
 	}
 
 	void ClientNetworkManager::Connect(const std::string& host, uint16_t port)
@@ -26,8 +27,6 @@ namespace mcx::client {
 		}
 
 		MCX_CORE_INFO("[Client] Connected to {}:{}", host, port);
-
-		net::registry::RegisterAll(); // same as server
 
 		m_Connection = std::make_shared<net::Connection>(std::move(socket));
 		m_Connection->Start();

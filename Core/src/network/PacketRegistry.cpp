@@ -3,6 +3,7 @@
 #include "obsidian/core/Log.h"
 #include "obsidian/core/network/Connection.h"
 
+#include "obsidian/core/network/packets/HandshakePacket.h"
 #include "obsidian/core/network/packets/PingPacket.h"
 
 namespace mcx::net::registry {
@@ -36,28 +37,45 @@ namespace mcx::net::registry {
 		return it->second->Factory();
 	}
 
-	void HandlePacket(Connection& conn, std::shared_ptr<Packet> packet, PacketID id)
+	void HandlePacket(Connection& conn, std::shared_ptr<Packet> packet)
 	{
-		PacketKey key{ conn.GetPhase(), conn.GetSide(), id };
+		PacketKey key{ conn.GetPhase(), conn.GetSide(), packet->GetID() };
 		auto it = registry.find(key);
-		if (it == registry.end())
-			throw std::runtime_error("Packet not registered");
+		if (it == registry.end()) {
+			MCX_CORE_WARN("[NET] Unhandled packet ID: 0x{:X} for {} {}",
+				packet->GetID(), ToString(conn.GetSide()), ToString(conn.GetPhase()));
+		}
 
 		it->second->Handler(packet, conn);
 	}
 
-	void RegisterAll()
+	template<>
+	void RegisterPackets<ProtocolSide::Serverbound>()
 	{
+		RegisterPacket<HandshakePacket>(ProtocolPhase::Handshake, ProtocolSide::Serverbound,
+			[](std::shared_ptr<HandshakePacket> packet, Connection& conn) {
+				MCX_CORE_INFO("Received Handshake: Protocol Version: {}, Phase: {}, Server Address: {}, Port: {}",
+					packet->ProtocolVersion, ToString(packet->Phase), packet->ServerAddress, packet->ServerPort);
+				conn.SetPhase(packet->Phase);
+			});
+
 		RegisterPacket<PingPacket>(ProtocolPhase::Status, ProtocolSide::Serverbound,
 			[](std::shared_ptr<PingPacket> packet, Connection& conn) {
 				auto pong = std::make_shared<PongPacket>();
 				pong->Timestamp = packet->Timestamp;
 				conn.Send(pong);
 			});
+	}
 
+	template<>
+	void RegisterPackets<ProtocolSide::Clientbound>()
+	{
 		RegisterPacket<PongPacket>(ProtocolPhase::Status, ProtocolSide::Clientbound,
-			[](std::shared_ptr<PongPacket> packet, Connection& conn) {
-				MCX_CORE_INFO("Received Pong with timestamp: {}", packet->Timestamp);
+			[](std::shared_ptr<PongPacket> packet, Connection&) {
+				std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+				auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
+				MCX_CORE_INFO("Received Pong: Timestamp: {}, Latency: {} ms",
+					packet->Timestamp, nowMs - packet->Timestamp);
 			});
 	}
 

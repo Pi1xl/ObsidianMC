@@ -15,4 +15,5 @@ target_include_directories(ObsidianCore PUBLIC
 
 if (WIN32)
     target_link_libraries(ObsidianCore PUBLIC ws2_32 mswsock)
+    add_compile_definitions(_WIN32_WINNT=0x0601)
 endif()

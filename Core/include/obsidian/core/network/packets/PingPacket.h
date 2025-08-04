@@ -7,7 +7,7 @@ namespace mcx::net {
 	class PingPacket : public Packet
 	{
 	public:
-		DEFINE_PACKET(PingPacket, 0x01);
+		DEFINE_PACKET(PingPacket, 0x02);
 
 		int64_t Timestamp = 0;
 
@@ -25,7 +25,7 @@ namespace mcx::net {
 	class PongPacket : public Packet
 	{
 	public:
-		DEFINE_PACKET(PongPacket, 0x02);
+		DEFINE_PACKET(PongPacket, 0x03);
 
 		int64_t Timestamp = 0;
 

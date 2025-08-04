@@ -123,8 +123,9 @@ namespace mcx::net {
 				if (!ec)
 				{
 					ByteBuffer packetData = ExtractBuffer(m_RecvBuffer, length);
-					auto [ID, Packet] = ExtractPacket(packetData);
-					HandlePacket(Packet, ID);
+					auto packet = ExtractPacket(packetData);
+					if (packet)
+						HandlePacket(packet);
 					ReadHeader();
 				}
 				else {
@@ -177,7 +178,7 @@ namespace mcx::net {
 		return result;
 	}
 
-	DeserializedPacket Connection::ExtractPacket(ByteBuffer& buffer) const
+	std::shared_ptr<Packet> Connection::ExtractPacket(ByteBuffer& buffer) const
 	{
 		PacketID id = buffer.ReadInt32();
 
@@ -187,11 +188,11 @@ namespace mcx::net {
 		{
 			MCX_CORE_WARN("[NET] Received unknown packet ID: 0x{:X}, phase: {}, side: {}",
 				id, static_cast<int>(m_Phase), static_cast<int>(m_Side));
-			return { PACKET_ID_NONE, nullptr };
+			return nullptr;
 		}
 
 		packet->Deserialize(*this, buffer);
-		return { id, packet };
+		return packet;
 	}
 
 	int32_t Connection::ReadInt32FromStream()

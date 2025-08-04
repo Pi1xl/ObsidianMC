@@ -1,15 +1,29 @@
 #include <chrono>
 
 #include "obsidian/core/Log.h"
+#include "obsidian/core/Version.h"
 #include "obsidian/client/network/ClientNetworkManager.h"
+
+#include "obsidian/core/network/packets/HandshakePacket.h"
 #include "obsidian/core/network/packets/PingPacket.h"
 
 int main() {
 	mcx::Logger::Init();
 
+	MCX_CORE_INFO("Starting Obsidian Client {}",
+		mcx::version::VERSION_STRING);
+
 	asio::io_context context;
 	mcx::client::ClientNetworkManager client(context);
 	client.Connect("127.0.0.1", 25565);
+
+	std::shared_ptr<mcx::net::HandshakePacket> handshakePacket = std::make_shared<mcx::net::HandshakePacket>();
+	handshakePacket->ProtocolVersion = mcx::version::PROTOCOL_VERSION;
+	handshakePacket->Phase = mcx::net::ProtocolPhase::Status;
+	handshakePacket->ServerAddress = "127.0.0.1";
+	handshakePacket->ServerPort = 25565;
+	client.SendPacket(handshakePacket);
+	client.SetPhase(mcx::net::ProtocolPhase::Status);
 
 	while (true) {
 		context.poll();

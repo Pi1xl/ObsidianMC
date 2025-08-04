@@ -45,7 +45,7 @@ namespace mcx::net::registry {
 
 	void RegisterSharedPacket(std::shared_ptr<PacketFormatInfo> info);
 	std::shared_ptr<Packet> CreatePacket(ProtocolPhase phase, ProtocolSide side, PacketID id);
-	void HandlePacket(Connection& conn, std::shared_ptr<Packet> packet, PacketID id);
+	void HandlePacket(Connection& conn, std::shared_ptr<Packet> packet);
 
 	template<Packet_t T, typename Callable>
 	void RegisterPacket(ProtocolPhase phase, ProtocolSide side, Callable&& handler)
@@ -69,6 +69,15 @@ namespace mcx::net::registry {
 		RegisterSharedPacket(info);
 	}
 
-	void RegisterAll();
+	template<ProtocolSide Side>
+	void RegisterPackets()
+	{
+		static_assert([] { return false; }(), "RegisterPackets must be specialized for each ProtocolSide");
+	}
+
+	template<>
+	void RegisterPackets<ProtocolSide::Serverbound>();
+	template<>
+	void RegisterPackets<ProtocolSide::Clientbound>();
 
 }

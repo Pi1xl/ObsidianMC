@@ -13,7 +13,7 @@ namespace mcx::server {
 
 	void ServerNetworkManager::Start()
 	{
-		net::registry::RegisterAll();
+		net::registry::RegisterPackets<net::ProtocolSide::Serverbound>();
 		AcceptNext();
 
 		MCX_CORE_INFO("[Server] Network manager started, listening on port {0}", m_Acceptor.local_endpoint().port());
@@ -31,6 +31,7 @@ namespace mcx::server {
 			{
 				auto conn = std::make_shared<net::Connection>(std::move(socket));
 				conn->Start();
+				conn->SetSide(net::ProtocolSide::Serverbound);
 				m_Connections.emplace_back(std::move(conn));
 
 				MCX_CORE_INFO("[Server] New connection accepted: {0}", m_Connections.back()->GetRemoteAddress());

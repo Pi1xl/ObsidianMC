@@ -13,6 +13,12 @@ namespace mcx::net {
 
 		// TODO: Make templates for read/write operations, with specializers
 
+		void WriteUInt8(uint8_t value) { m_Buffer.emplace_back(value); }
+		uint8_t ReadUInt8();
+
+		void WriteUInt16(uint16_t value);
+		uint16_t ReadUInt16();
+
 		void WriteInt32(int32_t value);
 		int32_t ReadInt32();
 

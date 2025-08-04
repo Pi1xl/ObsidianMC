@@ -8,13 +8,19 @@ namespace mcx::client {
 	class ClientNetworkManager
 	{
 	public:
-		ClientNetworkManager(asio::io_context& context);
+		explicit ClientNetworkManager(asio::io_context& context);
 		void Connect(const std::string& host, uint16_t port);
 		void Tick();
 		void Disconnect();
 		bool IsConnected() const;
 
 		void SendPacket(const std::shared_ptr<net::Packet>& packet);
+
+		void SetPhase(net::ProtocolPhase phase)
+		{
+			if (m_Connection)
+				m_Connection->SetPhase(phase);
+		}
 
 	private:
 		asio::io_context& m_Context;
