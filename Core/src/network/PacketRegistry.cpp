@@ -8,61 +8,44 @@
 
 namespace mcx::net::registry {
 
-	static std::unordered_map<PacketKey, std::shared_ptr<PacketFormatInfo>> registry;
+	static std::unordered_map<PacketKey, PacketEntry> registry;
 
-	void RegisterSharedPacket(const std::shared_ptr<PacketFormatInfo>& info)
+	void InsertIntoRegistry(PacketEntry entry)
 	{
-		if (info->ID == PACKET_ID_NONE)
-			throw std::runtime_error("Packet ID cannot be PACKET_ID_NONE");
-
-		PacketKey key{ info->Phase, info->Side, info->ID };
-		if (registry.contains(key)) {
-			Logger::Network::Warn("Packet already registered: {} {} ID: 0x{:X}",
-				ToString(info->Side), ToString(info->Phase), info->ID);
-
-			throw std::runtime_error("Packet already registered");
+		PacketKey key{ entry.Phase, entry.Side, entry.ID };
+		if (auto it = registry.find(key); it != registry.end()) {
+			Logger::Network::Error("Packet with ID {} already registered for phase {} and side {}",
+				entry.ID, ToString(entry.Phase), ToString(entry.Side));
+			return;
 		}
 
-		registry[key] = info;
-		Logger::Network::Info("Registered {} {} packet with ID 0x{:X}",
-			ToString(info->Side), ToString(info->Phase), info->ID);
+		registry[key] = PacketEntry(entry.ID, entry.Phase, entry.Side, std::move(entry.Handler));
 	}
 
-	std::shared_ptr<Packet> CreatePacket(ProtocolPhase phase, ProtocolSide side, PacketID id)
+	void HandlePacket(Connection& conn, PacketID id, ByteBuffer& buf)
 	{
-		PacketKey key{ phase, side, id };
-		auto it = registry.find(key);
-		if (it == registry.end())
-			return nullptr;
-		return it->second->Factory();
-	}
-
-	void HandlePacket(Connection& conn, const std::shared_ptr<Packet>& packet)
-	{
-		PacketKey key{ conn.GetPhase(), conn.GetSide(), packet->GetID() };
-		auto it = registry.find(key);
-		if (it == registry.end()) {
-			Logger::Network::Warn("Unhandled packet ID: 0x{:X} for {} {}",
-				packet->GetID(), ToString(conn.GetSide()), ToString(conn.GetPhase()));
-		}
-
-		it->second->Handler(packet, conn);
+		PacketKey key{ conn.GetPhase(), conn.GetSide(), id };
+		if (auto it = registry.find(key); it != registry.end())
+			it->second.Handler(conn, buf);
+		else
+			Logger::Network::Error("Received unknown packet ID {} for phase {} and side {}",
+				id, ToString(conn.GetPhase()), ToString(conn.GetSide()));
 	}
 
 	template<>
 	void RegisterPackets<ProtocolSide::Serverbound>()
 	{
 		RegisterPacket<HandshakePacket>(ProtocolPhase::Handshake, ProtocolSide::Serverbound,
-			[](const std::shared_ptr<HandshakePacket>& packet, Connection& conn) {
+			[](Connection& conn, HandshakePacket& packet) {
 				Logger::Network::Info("Received Handshake: Protocol Version: {}, Phase: {}, Server Address: {}, Port: {}",
-					packet->ProtocolVersion, ToString(packet->Phase), packet->ServerAddress, packet->ServerPort);
-				conn.SetPhase(packet->Phase);
+					packet.ProtocolVersion, ToString(packet.Phase), packet.ServerAddress, packet.ServerPort);
+				conn.SetPhase(packet.Phase);
 			});
 
 		RegisterPacket<PingPacket>(ProtocolPhase::Status, ProtocolSide::Serverbound,
-			[](const std::shared_ptr<PingPacket>& packet, Connection& conn) {
-				auto pong = std::make_shared<PongPacket>();
-				pong->Timestamp = packet->Timestamp;
+			[](Connection& conn, PingPacket& packet) {
+				PongPacket pong;
+				pong.Timestamp = packet.Timestamp;
 				conn.Send(pong);
 			});
 	}
@@ -71,11 +54,11 @@ namespace mcx::net::registry {
 	void RegisterPackets<ProtocolSide::Clientbound>()
 	{
 		RegisterPacket<PongPacket>(ProtocolPhase::Status, ProtocolSide::Clientbound,
-			[](const std::shared_ptr<PongPacket>& packet, Connection&) {
+			[](Connection&, PongPacket& packet) {
 				std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
 				auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
 				Logger::Network::Info("Received Pong: Timestamp: {}, Latency: {} ms",
-					packet->Timestamp, nowMs - packet->Timestamp);
+					packet.Timestamp, nowMs - packet.Timestamp);
 			});
 	}
 

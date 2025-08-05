@@ -14,9 +14,13 @@ namespace mcx::client {
 		void Disconnect();
 		bool IsConnected() const;
 
-		void SendPacket(const std::shared_ptr<net::Packet>& packet) const;
+		template<net::PacketConcept T>
+		void SendPacket(T& packet) const
+		{
+			m_Connection->Send(packet);
+		}
 
-		void SetPhase(net::ProtocolPhase phase)
+		void SetPhase(net::ProtocolPhase phase) const
 		{
 			if (m_Connection)
 				m_Connection->SetPhase(phase);

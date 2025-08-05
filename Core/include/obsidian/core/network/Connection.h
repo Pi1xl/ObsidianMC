@@ -20,11 +20,28 @@ namespace mcx::net {
 		explicit Connection(asio::ip::tcp::socket&& socket);
 		~Connection();
 
-		void Send(const std::shared_ptr<Packet>& packet);
+		template<PacketConcept T>
+		void Send(const T& packet)
+		{
+			ByteBuffer content;
+			content.Write(static_cast<PacketID>(packet.GetID()));
+			packet.Serialize(content);
+			EnqueueSend(content);
+		}
+
+		// Enqueue a packet for sending, automatically prepending the length, but not the ID.
+		void EnqueueSend(const ByteBuffer& packet);
+
 		void Start();
 		void Tick();
 
-		void HandlePacket(std::shared_ptr<Packet> pkt) { registry::HandlePacket(*this, pkt); }
+		template<PacketConcept T>
+		void HandlePacket(T& pkt)
+		{
+			ByteBuffer content;
+			pkt.Deserialize(*this, content);
+			registry::HandlePacket(*this, T::GetID(), content);
+		}
 
 		ProtocolPhase GetPhase() const { return m_Phase; }
 		void SetPhase(ProtocolPhase phase) { m_Phase = phase; }
@@ -43,7 +60,6 @@ namespace mcx::net {
 		void DoSend();
 
 		static ByteBuffer ExtractBuffer(asio::streambuf& buffer, size_t length);
-		std::shared_ptr<Packet> ExtractPacket(ByteBuffer& buffer) const;
 
 		int32_t ReadInt32FromStream();
 	private:

@@ -34,39 +34,36 @@ struct std::hash<mcx::net::PacketKey>
 
 namespace mcx::net::registry {
 
-	struct PacketFormatInfo
+	struct PacketEntry
 	{
-		PacketID ID = PACKET_ID_NONE;
+		PacketID ID;
 		ProtocolPhase Phase;
 		ProtocolSide Side;
-		std::function<void(std::shared_ptr<Packet>, Connection&)> Handler;
-		std::function<std::shared_ptr<Packet>()> Factory;
+
+		using HandlerFunc = std::function<void(Connection&, ByteBuffer&)>;
+		HandlerFunc Handler;
 	};
 
-	void RegisterSharedPacket(const std::shared_ptr<PacketFormatInfo>& info);
-	std::shared_ptr<Packet> CreatePacket(ProtocolPhase phase, ProtocolSide side, PacketID id);
-	void HandlePacket(Connection& conn, const std::shared_ptr<Packet>& packet);
+	void InsertIntoRegistry(PacketEntry entry);
 
-	template<Packet_t T, typename Callable>
-	void RegisterPacket(ProtocolPhase phase, ProtocolSide side, Callable&& handler)
+	template<PacketConcept T>
+	void RegisterPacket(ProtocolPhase phase, ProtocolSide side, std::function<void(Connection&, T&)> handler)
 	{
-		auto info = std::make_shared<PacketFormatInfo>();
-		info->ID = T::ID;
-		info->Phase = phase;
-		info->Side = side;
+		PacketEntry entry;
+		entry.ID = T::GetID();
+		entry.Phase = phase;
+		entry.Side = side;
 
-		// Wrap the handler to match the base signature
-		info->Handler = [handler = std::forward<Callable>(handler)](const std::shared_ptr<Packet>& basePtr, Connection& conn) {
-			if (auto derivedPtr = std::dynamic_pointer_cast<T>(basePtr))
-				handler(derivedPtr, conn);
-			else
-				throw std::runtime_error("Invalid packet type in handler for ID: " + std::to_string(T::ID));
+		entry.Handler = [handler = std::move(handler)](Connection& conn, ByteBuffer& buf) {
+			T packet;
+			packet.Deserialize(buf);
+			handler(conn, packet);
 		};
 
-		info->Factory = [] { return std::make_shared<T>(); };
-
-		RegisterSharedPacket(info);
+		InsertIntoRegistry(std::move(entry));
 	}
+
+	void HandlePacket(Connection& conn, PacketID id, ByteBuffer& buf);
 
 	template<ProtocolSide Side>
 	void RegisterPackets()

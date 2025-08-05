@@ -60,12 +60,4 @@ namespace mcx::client {
 		return m_Connection && m_Connection->IsConnected();
 	}
 
-	void ClientNetworkManager::SendPacket(const std::shared_ptr<net::Packet>& packet) const
-	{
-		if (m_Connection && m_Connection->IsConnected())
-			m_Connection->Send(packet);
-		else
-			Logger::Client::Warn("Cannot send packet, not connected.");
-	}
-
 }

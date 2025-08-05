@@ -4,39 +4,35 @@
 
 namespace mcx::net {
 
-	class PingPacket : public Packet
+	class PingPacket : public Packet<0x02, PingPacket>
 	{
 	public:
-		DEFINE_PACKET(PingPacket, 0x02);
-
 		int64_t Timestamp = 0;
 
-		virtual void Serialize(const Connection& connection, ByteBuffer& buffer) const override
+		void Serialize(ByteBuffer& buffer) const
 		{
-			buffer.WriteInt64(Timestamp);
+			buffer.Write(Timestamp);
 		}
 
-		virtual void Deserialize(const Connection& connection, ByteBuffer& buffer) override
+		void Deserialize(ByteBuffer& buffer)
 		{
-			Timestamp = buffer.ReadInt64();
+			Timestamp = buffer.Read<int64_t>();
 		}
 	};
 
-	class PongPacket : public Packet
+	class PongPacket : public Packet<0x03, PongPacket>
 	{
 	public:
-		DEFINE_PACKET(PongPacket, 0x03);
-
 		int64_t Timestamp = 0;
 
-		virtual void Serialize(const Connection& connection, ByteBuffer& buffer) const override
+		void Serialize(ByteBuffer& buffer) const
 		{
-			buffer.WriteInt64(Timestamp);
+			buffer.Write(Timestamp);
 		}
 
-		virtual void Deserialize(const Connection& connection, ByteBuffer& buffer) override
+		void Deserialize(ByteBuffer& buffer)
 		{
-			Timestamp = buffer.ReadInt64();
+			Timestamp = buffer.Read<int64_t>();
 		}
 	};
 

@@ -11,30 +11,31 @@ namespace mcx::net {
 	using PacketID = uint16_t;
 	constexpr PacketID PACKET_ID_NONE = static_cast<PacketID>(-1);
 
+	template<PacketID ID, typename Derived>
 	class Packet
 	{
 	public:
-		Packet() = delete;
-		explicit Packet(PacketID id) : m_ID(id) {}
-		virtual ~Packet() = default;
+		static Derived Write(ByteBuffer& buffer)
+		{
+			Derived p;
+			p.Serialize(buffer);
+			return p;
+		}
 
-		virtual void Serialize(const Connection& connection, ByteBuffer& buffer) const = 0;
-		virtual void Deserialize(const Connection& connection, ByteBuffer& buffer) = 0;
+		void Read(ByteBuffer& buffer)
+		{
+			static_cast<const Derived*>(this)->Serialize(buffer);
+		}
 
-		PacketID GetID() const { return m_ID; }
-	private:
-		PacketID m_ID = PACKET_ID_NONE;
+		static constexpr PacketID GetID() { return ID; }
 	};
 
-#define DEFINE_PACKET(CLASS, ID_VALUE) \
-	static constexpr PacketID ID = ID_VALUE; \
-	CLASS() : Packet(ID_VALUE) {}
+	template<typename T>
+	concept PacketConcept = requires(T pkt, ByteBuffer& buf)
+	{
+		{ T::GetID() } -> std::same_as<PacketID>;
+		{ pkt.Serialize(buf) } -> std::same_as<void>;
+		{ pkt.Deserialize(buf) } -> std::same_as<void>;
+	};
 
 }
-
-template<typename T>
-concept Packet_t = std::derived_from<T, mcx::net::Packet> &&
-	requires
-{
-	{ T::ID } -> std::convertible_to<mcx::net::PacketID>;
-};

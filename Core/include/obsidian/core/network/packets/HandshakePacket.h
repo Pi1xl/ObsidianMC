@@ -5,17 +5,17 @@
 
 namespace mcx::net {
 
-	class HandshakePacket : public Packet
+	class HandshakePacket : public Packet<0x01, HandshakePacket>
 	{
 	public:
-		DEFINE_PACKET(HandshakePacket, 0x01);
+		static PacketID GetID() { return 0x01; }
 
 		uint32_t ProtocolVersion = 0;
 		ProtocolPhase Phase = ProtocolPhase::Status;
 		std::string ServerAddress;
 		uint16_t ServerPort = 25565;
 
-		virtual void Serialize(const Connection& connection, ByteBuffer& buffer) const override
+		void Serialize(ByteBuffer& buffer) const
 		{
 			buffer.Write<int32_t>(ProtocolVersion);
 			buffer.WriteByte(static_cast<uint8_t>(Phase));
@@ -23,12 +23,12 @@ namespace mcx::net {
 			buffer.Write<uint16_t>(ServerPort);
 		}
 
-		virtual void Deserialize(const Connection& connection, ByteBuffer& buffer) override
+		void Deserialize(ByteBuffer& buffer)
 		{
 			ProtocolVersion = buffer.Read<int32_t>();
 			Phase = static_cast<ProtocolPhase>(buffer.Read<uint8_t>());
 			ServerAddress = buffer.ReadString();
-			ServerPort = buffer.ReadUInt16();
+			ServerPort = buffer.Read<uint16_t>();
 		}
 
 	};

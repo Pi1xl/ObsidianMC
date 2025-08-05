@@ -21,21 +21,12 @@ namespace mcx::net {
 		Disconnect();
 	}
 
-	void Connection::Send(const std::shared_ptr<Packet>& packet)
+	void Connection::EnqueueSend(const ByteBuffer& buffer)
 	{
-		// Serialize actual packet content
-		ByteBuffer content;
-		packet->Serialize(*this, content);
-
-		// Create full packet buffer (with ID)
-		ByteBuffer withID;
-		withID.WriteInt32(packet->GetID());
-		withID.Append(content);
-
 		// Add length prefix
 		ByteBuffer full;
-		full.WriteInt32(static_cast<int32_t>(withID.Size()));
-		full.Append(withID);
+		full.Write(static_cast<int32_t>(buffer.Size()));
+		full.Append(buffer);
 
 		// Queue for send
 		bool wasEmpty = m_SendQueue.empty();
@@ -104,7 +95,6 @@ namespace mcx::net {
 				}
 				else
 				{
-					// Handle error (e.g., log it, close connection, etc.)
 					Logger::Network::Error("Error reading header: {}", ec.message());
 					self->m_Socket.close();
 				}
@@ -120,8 +110,8 @@ namespace mcx::net {
 				if (!ec)
 				{
 					ByteBuffer packetData = ExtractBuffer(self->m_RecvBuffer, length);
-					if (auto packet = self->ExtractPacket(packetData))
-						self->HandlePacket(packet);
+					PacketID packetID = packetData.Read<PacketID>();
+					registry::HandlePacket(*self, packetID, packetData);
 					self->ReadHeader();
 				}
 				else {
@@ -171,23 +161,6 @@ namespace mcx::net {
 		buffer.consume(length);
 
 		return result;
-	}
-
-	std::shared_ptr<Packet> Connection::ExtractPacket(ByteBuffer& buffer) const
-	{
-		PacketID id = buffer.ReadInt32();
-
-		auto packet = registry::CreatePacket(m_Phase, m_Side, id);
-
-		if (!packet)
-		{
-			Logger::Network::Warn("Received unknown packet ID: 0x{:X}, phase: {}, side: {}",
-				id, static_cast<int>(m_Phase), static_cast<int>(m_Side));
-			return nullptr;
-		}
-
-		packet->Deserialize(*this, buffer);
-		return packet;
 	}
 
 	int32_t Connection::ReadInt32FromStream()
