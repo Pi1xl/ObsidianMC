@@ -10,8 +10,6 @@ int main()
 	asio::io_context context;
 	mcx::server::ServerNetworkManager server(context, 25565);
 
-	MCX_CORE_INFO("omg it works!");
-
 	server.Start();
 
 	while (true)

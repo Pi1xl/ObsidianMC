@@ -8,13 +8,10 @@ trim_trailing_whitespace = true
 indent_style = tab
 
 [*.cpp]
-indent_style = tab
 indent_size = 4
 
 [*.h]
-indent_style = tab
 indent_size = 4
 
 [*.cmake]
-indent_style = tab
 indent_size = 2

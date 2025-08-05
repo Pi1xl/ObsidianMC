@@ -79,9 +79,9 @@ namespace mcx::net {
 			m_Socket.close(ec);
 
 			if (ec)
-				MCX_CORE_ERROR("[NET] Error during disconnect: {}", ec.message());
+				Logger::Network::Error("Error during disconnect: {}", ec.message());
 			else
-				MCX_CORE_INFO("[NET] Connection closed gracefully.");
+				Logger::Network::Info("Connection closed gracefully.");
 		}
 	}
 
@@ -107,7 +107,7 @@ namespace mcx::net {
 				else
 				{
 					// Handle error (e.g., log it, close connection, etc.)
-					MCX_CORE_ERROR("[NET] Error reading header: {}", ec.message());
+					Logger::Network::Error("Error reading header: {}", ec.message());
 					m_Socket.close();
 				}
 			});
@@ -130,7 +130,7 @@ namespace mcx::net {
 				}
 				else {
 					// Handle error (e.g., log it, close connection, etc.)
-					MCX_CORE_ERROR("[NET] Error reading body: {}", ec.message());
+					Logger::Network::Error("Error reading body: {}", ec.message());
 					m_Socket.close();
 				}
 			});
@@ -161,7 +161,7 @@ namespace mcx::net {
 				}
 				else
 				{
-					MCX_CORE_ERROR("[NET] Error sending data: {}", ec.message());
+					Logger::Network::Error("Error sending data: {}", ec.message());
 					m_Socket.close();
 				}
 			});
@@ -186,7 +186,7 @@ namespace mcx::net {
 
 		if (!packet)
 		{
-			MCX_CORE_WARN("[NET] Received unknown packet ID: 0x{:X}, phase: {}, side: {}",
+			Logger::Network::Warn("Received unknown packet ID: 0x{:X}, phase: {}, side: {}",
 				id, static_cast<int>(m_Phase), static_cast<int>(m_Side));
 			return nullptr;
 		}
@@ -200,7 +200,7 @@ namespace mcx::net {
 		const auto* data = asio::buffer_cast<const uint8_t*>(m_RecvBuffer.data());
 		if (m_RecvBuffer.size() < sizeof(int32_t))
 		{
-			MCX_CORE_ERROR("[NET] Error reading int32 from stream: insufficient data");
+			Logger::Network::Error("Error reading int32 from stream: insufficient data");
 			throw std::runtime_error("Insufficient data for int32");
 		}
 

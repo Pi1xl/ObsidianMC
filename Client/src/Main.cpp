@@ -7,30 +7,36 @@
 #include "obsidian/core/network/packets/HandshakePacket.h"
 #include "obsidian/core/network/packets/PingPacket.h"
 
-int main() {
-	mcx::Logger::Init();
+int main()
+{
+	using namespace mcx;
 
-	MCX_CORE_INFO("Starting Obsidian Client {}",
-		mcx::version::VERSION_STRING);
+	Logger::Init();
+
+	Logger::Client::Info("Starting Obsidian Client v{}",
+		version::VERSION_STRING);
+
+	constexpr auto host = "127.0.0.1";
+	constexpr uint16_t port = 25565;
 
 	asio::io_context context;
-	mcx::client::ClientNetworkManager client(context);
-	client.Connect("127.0.0.1", 25565);
+	client::ClientNetworkManager client(context);
+	client.Connect(host, 25565);
 
-	std::shared_ptr<mcx::net::HandshakePacket> handshakePacket = std::make_shared<mcx::net::HandshakePacket>();
+	const auto handshakePacket = std::make_shared<mcx::net::HandshakePacket>();
 	handshakePacket->ProtocolVersion = mcx::version::PROTOCOL_VERSION;
 	handshakePacket->Phase = mcx::net::ProtocolPhase::Status;
-	handshakePacket->ServerAddress = "127.0.0.1";
-	handshakePacket->ServerPort = 25565;
+	handshakePacket->ServerAddress = host;
+	handshakePacket->ServerPort = port;
 	client.SendPacket(handshakePacket);
-	client.SetPhase(mcx::net::ProtocolPhase::Status);
+	client.SetPhase(net::ProtocolPhase::Status);
 
 	while (true) {
 		context.poll();
 		client.Tick();
 		std::this_thread::sleep_for(std::chrono::milliseconds(1000));
 
-		std::shared_ptr<mcx::net::PingPacket> pingPacket = std::make_shared<mcx::net::PingPacket>();
+		const auto pingPacket = std::make_shared<net::PingPacket>();
 		std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 		pingPacket->Timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(start.time_since_epoch()).count();
 		client.SendPacket(pingPacket);

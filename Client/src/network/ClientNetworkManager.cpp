@@ -22,11 +22,11 @@ namespace mcx::client {
 
 		if (ec)
 		{
-			MCX_CORE_ERROR("[Client] Failed to connect to {}:{} - {}", host, port, ec.message());
+			Logger::Client::Error("Failed to connect to {}:{} - {}", host, port, ec.message());
 			return;
 		}
 
-		MCX_CORE_INFO("[Client] Connected to {}:{}", host, port);
+		Logger::Client::Info("Connected to {}:{}", host, port);
 
 		m_Connection = std::make_shared<net::Connection>(std::move(socket));
 		m_Connection->Start();
@@ -40,7 +40,7 @@ namespace mcx::client {
 		}
 		else if (m_Connection)
 		{
-			MCX_CORE_WARN("[Client] Connection lost.");
+			Logger::Client::Warn("Connection lost.");
 			m_Connection->Disconnect();
 			m_Connection.reset();
 		}
@@ -60,12 +60,12 @@ namespace mcx::client {
 		return m_Connection && m_Connection->IsConnected();
 	}
 
-	void ClientNetworkManager::SendPacket(const std::shared_ptr<net::Packet>& packet)
+	void ClientNetworkManager::SendPacket(const std::shared_ptr<net::Packet>& packet) const
 	{
 		if (m_Connection && m_Connection->IsConnected())
 			m_Connection->Send(packet);
 		else
-			MCX_CORE_WARN("[Client] Cannot send packet, not connected.");
+			Logger::Client::Warn("Cannot send packet, not connected.");
 	}
 
 }

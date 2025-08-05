@@ -17,14 +17,14 @@ namespace mcx::net::registry {
 
 		PacketKey key{ info->Phase, info->Side, info->ID };
 		if (registry.contains(key)) {
-			MCX_CORE_ERROR("Packet already registered: {} {} ID: 0x{:X}",
+			Logger::Network::Warn("Packet already registered: {} {} ID: 0x{:X}",
 				ToString(info->Side), ToString(info->Phase), info->ID);
 
 			throw std::runtime_error("Packet already registered");
 		}
 
 		registry[key] = info;
-		MCX_CORE_INFO("Registered {} {} packet with ID 0x{:X}",
+		Logger::Network::Info("Registered {} {} packet with ID 0x{:X}",
 			ToString(info->Side), ToString(info->Phase), info->ID);
 	}
 
@@ -42,7 +42,7 @@ namespace mcx::net::registry {
 		PacketKey key{ conn.GetPhase(), conn.GetSide(), packet->GetID() };
 		auto it = registry.find(key);
 		if (it == registry.end()) {
-			MCX_CORE_WARN("[NET] Unhandled packet ID: 0x{:X} for {} {}",
+			Logger::Network::Warn("Unhandled packet ID: 0x{:X} for {} {}",
 				packet->GetID(), ToString(conn.GetSide()), ToString(conn.GetPhase()));
 		}
 
@@ -54,7 +54,7 @@ namespace mcx::net::registry {
 	{
 		RegisterPacket<HandshakePacket>(ProtocolPhase::Handshake, ProtocolSide::Serverbound,
 			[](std::shared_ptr<HandshakePacket> packet, Connection& conn) {
-				MCX_CORE_INFO("Received Handshake: Protocol Version: {}, Phase: {}, Server Address: {}, Port: {}",
+				Logger::Network::Info("Received Handshake: Protocol Version: {}, Phase: {}, Server Address: {}, Port: {}",
 					packet->ProtocolVersion, ToString(packet->Phase), packet->ServerAddress, packet->ServerPort);
 				conn.SetPhase(packet->Phase);
 			});
@@ -74,7 +74,7 @@ namespace mcx::net::registry {
 			[](std::shared_ptr<PongPacket> packet, Connection&) {
 				std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
 				auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
-				MCX_CORE_INFO("Received Pong: Timestamp: {}, Latency: {} ms",
+				Logger::Network::Info("Received Pong: Timestamp: {}, Latency: {} ms",
 					packet->Timestamp, nowMs - packet->Timestamp);
 			});
 	}
