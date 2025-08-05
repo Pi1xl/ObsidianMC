@@ -17,16 +17,16 @@ namespace mcx::net {
 
 		virtual void Serialize(const Connection& connection, ByteBuffer& buffer) const override
 		{
-			buffer.WriteInt32(ProtocolVersion);
-			buffer.WriteUInt8(static_cast<uint8_t>(Phase));
+			buffer.Write<int32_t>(ProtocolVersion);
+			buffer.WriteByte(static_cast<uint8_t>(Phase));
 			buffer.WriteString(ServerAddress);
-			buffer.WriteUInt16(ServerPort);
+			buffer.Write<uint16_t>(ServerPort);
 		}
 
 		virtual void Deserialize(const Connection& connection, ByteBuffer& buffer) override
 		{
-			ProtocolVersion = buffer.ReadInt32();
-			Phase = static_cast<ProtocolPhase>(buffer.ReadUInt8());
+			ProtocolVersion = buffer.Read<int32_t>();
+			Phase = static_cast<ProtocolPhase>(buffer.Read<uint8_t>());
 			ServerAddress = buffer.ReadString();
 			ServerPort = buffer.ReadUInt16();
 		}

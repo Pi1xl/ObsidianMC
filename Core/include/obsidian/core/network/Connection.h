@@ -17,10 +17,10 @@ namespace mcx::net {
 	class Connection : public std::enable_shared_from_this<Connection>
 	{
 	public:
-		Connection(asio::ip::tcp::socket&& socket);
+		explicit Connection(asio::ip::tcp::socket&& socket);
 		~Connection();
 
-		void Send(std::shared_ptr<Packet> packet);
+		void Send(const std::shared_ptr<Packet>& packet);
 		void Start();
 		void Tick();
 

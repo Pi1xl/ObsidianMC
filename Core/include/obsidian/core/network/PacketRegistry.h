@@ -43,9 +43,9 @@ namespace mcx::net::registry {
 		std::function<std::shared_ptr<Packet>()> Factory;
 	};
 
-	void RegisterSharedPacket(std::shared_ptr<PacketFormatInfo> info);
+	void RegisterSharedPacket(const std::shared_ptr<PacketFormatInfo>& info);
 	std::shared_ptr<Packet> CreatePacket(ProtocolPhase phase, ProtocolSide side, PacketID id);
-	void HandlePacket(Connection& conn, std::shared_ptr<Packet> packet);
+	void HandlePacket(Connection& conn, const std::shared_ptr<Packet>& packet);
 
 	template<Packet_t T, typename Callable>
 	void RegisterPacket(ProtocolPhase phase, ProtocolSide side, Callable&& handler)
@@ -56,9 +56,8 @@ namespace mcx::net::registry {
 		info->Side = side;
 
 		// Wrap the handler to match the base signature
-		info->Handler = [handler = std::forward<Callable>(handler)](std::shared_ptr<Packet> basePtr, Connection& conn) {
-			auto derivedPtr = std::dynamic_pointer_cast<T>(basePtr);
-			if (derivedPtr)
+		info->Handler = [handler = std::forward<Callable>(handler)](const std::shared_ptr<Packet>& basePtr, Connection& conn) {
+			if (auto derivedPtr = std::dynamic_pointer_cast<T>(basePtr))
 				handler(derivedPtr, conn);
 			else
 				throw std::runtime_error("Invalid packet type in handler for ID: " + std::to_string(T::ID));

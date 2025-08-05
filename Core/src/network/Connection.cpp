@@ -21,7 +21,7 @@ namespace mcx::net {
 		Disconnect();
 	}
 
-	void Connection::Send(std::shared_ptr<Packet> packet)
+	void Connection::Send(const std::shared_ptr<Packet>& packet)
 	{
 		// Serialize actual packet content
 		ByteBuffer content;
@@ -39,7 +39,7 @@ namespace mcx::net {
 
 		// Queue for send
 		bool wasEmpty = m_SendQueue.empty();
-		m_SendQueue.emplace_back(std::move(full.Data()));
+		m_SendQueue.emplace_back(full.Data());
 
 		if (wasEmpty && !m_IsSending)
 			DoSend();
@@ -93,45 +93,41 @@ namespace mcx::net {
 
 	void Connection::ReadHeader()
 	{
-		auto self = shared_from_this();
 		asio::async_read(m_Socket, m_RecvBuffer,
 			asio::transfer_exactly(4),
-			[this, self](std::error_code ec, size_t length)
+			[self = shared_from_this()](std::error_code ec, size_t length)
 			{
 				if (!ec)
 				{
-					int32_t packetLength = ReadInt32FromStream();
-
-					ReadBody(packetLength);
+					int32_t packetLength = self->ReadInt32FromStream();
+					self->ReadBody(packetLength);
 				}
 				else
 				{
 					// Handle error (e.g., log it, close connection, etc.)
 					Logger::Network::Error("Error reading header: {}", ec.message());
-					m_Socket.close();
+					self->m_Socket.close();
 				}
 			});
 	}
 
 	void Connection::ReadBody(int32_t length)
 	{
-		auto self = shared_from_this();
 		asio::async_read(m_Socket, m_RecvBuffer,
 			asio::transfer_exactly(length),
-			[this, self](std::error_code ec, size_t length)
+			[self = shared_from_this()](std::error_code ec, size_t length)
 			{
 				if (!ec)
 				{
-					ByteBuffer packetData = ExtractBuffer(m_RecvBuffer, length);
-					auto packet = ExtractPacket(packetData);
-					if (packet)
-						HandlePacket(packet);
-					ReadHeader();
+					ByteBuffer packetData = ExtractBuffer(self->m_RecvBuffer, length);
+					if (auto packet = self->ExtractPacket(packetData))
+						self->HandlePacket(packet);
+					self->ReadHeader();
 				}
 				else {
 					// Handle error (e.g., log it, close connection, etc.)
 					Logger::Network::Error("Error reading body: {}", ec.message());
-					m_Socket.close();
+					self->m_Socket.close();
 				}
 			});
 	}
@@ -145,24 +141,23 @@ namespace mcx::net {
 
 		m_IsSending = true;
 		auto& data = m_SendQueue.front();
-		auto self = shared_from_this();
 
 		asio::async_write(m_Socket,
 			asio::buffer(data),
-			[this, self](std::error_code ec, size_t)
+			[self = shared_from_this()](std::error_code ec, size_t)
 			{
 				if (!ec)
 				{
-					m_SendQueue.pop_front();
-					if (!m_SendQueue.empty())
-						DoSend();
+					self->m_SendQueue.pop_front();
+					if (!self->m_SendQueue.empty())
+						self->DoSend();
 					else
-						m_IsSending = false;
+						self->m_IsSending = false;
 				}
 				else
 				{
 					Logger::Network::Error("Error sending data: {}", ec.message());
-					m_Socket.close();
+					self->m_Socket.close();
 				}
 			});
 	}

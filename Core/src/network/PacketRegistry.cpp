@@ -10,7 +10,7 @@ namespace mcx::net::registry {
 
 	static std::unordered_map<PacketKey, std::shared_ptr<PacketFormatInfo>> registry;
 
-	void RegisterSharedPacket(std::shared_ptr<PacketFormatInfo> info)
+	void RegisterSharedPacket(const std::shared_ptr<PacketFormatInfo>& info)
 	{
 		if (info->ID == PACKET_ID_NONE)
 			throw std::runtime_error("Packet ID cannot be PACKET_ID_NONE");
@@ -37,7 +37,7 @@ namespace mcx::net::registry {
 		return it->second->Factory();
 	}
 
-	void HandlePacket(Connection& conn, std::shared_ptr<Packet> packet)
+	void HandlePacket(Connection& conn, const std::shared_ptr<Packet>& packet)
 	{
 		PacketKey key{ conn.GetPhase(), conn.GetSide(), packet->GetID() };
 		auto it = registry.find(key);
@@ -53,14 +53,14 @@ namespace mcx::net::registry {
 	void RegisterPackets<ProtocolSide::Serverbound>()
 	{
 		RegisterPacket<HandshakePacket>(ProtocolPhase::Handshake, ProtocolSide::Serverbound,
-			[](std::shared_ptr<HandshakePacket> packet, Connection& conn) {
+			[](const std::shared_ptr<HandshakePacket>& packet, Connection& conn) {
 				Logger::Network::Info("Received Handshake: Protocol Version: {}, Phase: {}, Server Address: {}, Port: {}",
 					packet->ProtocolVersion, ToString(packet->Phase), packet->ServerAddress, packet->ServerPort);
 				conn.SetPhase(packet->Phase);
 			});
 
 		RegisterPacket<PingPacket>(ProtocolPhase::Status, ProtocolSide::Serverbound,
-			[](std::shared_ptr<PingPacket> packet, Connection& conn) {
+			[](const std::shared_ptr<PingPacket>& packet, Connection& conn) {
 				auto pong = std::make_shared<PongPacket>();
 				pong->Timestamp = packet->Timestamp;
 				conn.Send(pong);
@@ -71,7 +71,7 @@ namespace mcx::net::registry {
 	void RegisterPackets<ProtocolSide::Clientbound>()
 	{
 		RegisterPacket<PongPacket>(ProtocolPhase::Status, ProtocolSide::Clientbound,
-			[](std::shared_ptr<PongPacket> packet, Connection&) {
+			[](const std::shared_ptr<PongPacket>& packet, Connection&) {
 				std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
 				auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
 				Logger::Network::Info("Received Pong: Timestamp: {}, Latency: {} ms",
