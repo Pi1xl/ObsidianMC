@@ -44,8 +44,12 @@ namespace mcx::net::registry {
 
 		RegisterPacket<PingPacket>(ProtocolPhase::Status, ProtocolSide::Serverbound,
 			[](Connection& conn, PingPacket& packet) {
+				using namespace std::chrono;
+				auto now = duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+
 				PongPacket pong;
 				pong.Timestamp = packet.Timestamp;
+				pong.ServerTime = now;
 				conn.Send(pong);
 			});
 	}
@@ -55,10 +59,16 @@ namespace mcx::net::registry {
 	{
 		RegisterPacket<PongPacket>(ProtocolPhase::Status, ProtocolSide::Clientbound,
 			[](Connection&, PongPacket& packet) {
-				std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-				auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
-				Logger::Network::Info("Received Pong: Timestamp: {}, Latency: {} ms",
-					packet.Timestamp, nowMs - packet.Timestamp);
+				using namespace std::chrono;
+				auto now = duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+
+				LatencyStats stats;
+				stats.Rtt = now - packet.Timestamp;
+				stats.ClientToServer = packet.ServerTime - packet.Timestamp;
+				stats.ServerToClient = now - packet.ServerTime;
+
+				Logger::Network::Info("Latency: RTT: {}ms | Up: {}ms | Down: {}ms",
+					stats.Rtt, stats.ClientToServer, stats.ServerToClient);
 			});
 	}
 
