@@ -4,6 +4,10 @@
 #include "obsidian/core/Version.h"
 #include "obsidian/client/network/ClientNetworkManager.h"
 
+#include "obsidian/core/math/noise/NoiseUtils.h"
+#include "obsidian/core/math/noise/OctaveNoise.h"
+#include "obsidian/core/math/noise/PerlinNoise.h"
+
 #include "obsidian/core/network/packets/HandshakePacket.h"
 #include "obsidian/core/network/packets/PingPacket.h"
 
@@ -15,6 +19,16 @@ int main()
 
 	Logger::Client::Info("Starting Obsidian Client v{}",
 		version::VERSION_STRING);
+
+	{
+		using namespace mcx::math::noise;
+
+		const PerlinNoise perlin(1337);
+		const OctaveNoise terrain(perlin, 6, 0.5, 2.0);
+
+		SaveNoiseAsPPM(perlin, 512, 512, "perlin.ppm", 0.05);
+		SaveNoiseAsPPM(terrain, 512, 512, "terrain.ppm", 0.05);
+	}
 
 	constexpr auto host = "127.0.0.1";
 	constexpr uint16_t port = 25565;
