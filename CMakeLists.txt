@@ -8,11 +8,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(cmake/FetchDependencies.cmake)
 
 # Global include paths
-include_directories(Core/include)
+include_directories(src/Core/include)
 
 # Add subprojects
-add_subdirectory(Core)
-add_subdirectory(Server)
-add_subdirectory(Client)
-add_subdirectory(Standalone)
-add_subdirectory(tests)
+add_subdirectory(src/Core)
+add_subdirectory(src/Server)
+add_subdirectory(src/Client)
+add_subdirectory(src/Standalone)
+add_subdirectory(src/tests)
