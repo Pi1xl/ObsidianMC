@@ -3,8 +3,7 @@
 #include <deque>
 #include <memory>
 
-#include "asio/ip/tcp.hpp"
-#include "asio/streambuf.hpp"
+#include <asio.hpp>
 
 #include "obsidian/core/network/Packet.h"
 #include "obsidian/core/network/PacketRegistry.h"
@@ -70,6 +69,7 @@ namespace mcx::net {
 		ProtocolPhase m_Phase = ProtocolPhase::Handshake;
 		ProtocolSide m_Side = ProtocolSide::Clientbound;
 
+		std::string m_Peer;
 		std::string m_PlayerName;
 		util::UUID m_PlayerUUID;
 

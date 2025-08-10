@@ -14,6 +14,11 @@ namespace mcx::net {
 		: m_Socket(std::move(socket))
 	{
 		m_ReadBuffer.Clear();
+
+		std::error_code ec;
+		auto endpoint = m_Socket.remote_endpoint(ec);
+		m_Peer = ec ? "<unknown>"
+					: fmt::format("{}:{}", endpoint.address().to_string(), endpoint.port());
 	}
 
 	Connection::~Connection()
@@ -43,12 +48,8 @@ namespace mcx::net {
 
 	void Connection::Tick()
 	{
-		if (!IsConnected()) {
+		if (!IsConnected())
 			Disconnect();
-			return;
-		}
-
-		DoSend();
 	}
 
 	bool Connection::IsConnected() const
@@ -78,8 +79,7 @@ namespace mcx::net {
 
 	std::string Connection::GetRemoteAddress() const
 	{
-		return m_Socket.remote_endpoint().address().to_string() + ":" +
-			std::to_string(m_Socket.remote_endpoint().port());
+		return m_Peer;
 	}
 
 	void Connection::ReadHeader()

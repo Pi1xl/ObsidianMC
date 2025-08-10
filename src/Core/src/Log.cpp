@@ -54,6 +54,7 @@ namespace mcx::Logger {
 		CreateLogger(LoggerID::CLIENT);
 		CreateLogger(LoggerID::SERVER);
 		CreateLogger(LoggerID::NETWORK);
+		CreateLogger(LoggerID::RENDER);
 	}
 
 	void SetLevel(std::string_view id, spdlog::level::level_enum level)

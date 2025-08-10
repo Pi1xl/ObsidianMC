@@ -1,20 +1,23 @@
 #include <thread>
 
 #include "obsidian/core/Log.h"
+#include "obsidian/core/network/IoContextOwner.h"
 #include "obsidian/server/network/ServerNetworkManager.h"
 
 int main()
 {
-	mcx::Logger::Init();
+	using namespace mcx;
 
-	asio::io_context context;
-	mcx::server::ServerNetworkManager server(context, 25565);
+	Logger::Init();
+
+	net::IoContextOwner ioContext;
+	server::ServerNetworkManager server(ioContext.Io(), 25565);
 
 	server.Start();
 
 	while (true)
 	{
-		context.poll();
+		ioContext.Io().poll();
 		server.Tick();
 		std::this_thread::sleep_for(std::chrono::milliseconds(10));
 	}

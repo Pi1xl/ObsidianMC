@@ -1,6 +1,4 @@
 add_library(ObsidianServerLib
-        src/server/ServerApp.cpp
-        src/server/ServerLoop.cpp
         src/server/network/ServerNetworkManager.cpp
 )
 

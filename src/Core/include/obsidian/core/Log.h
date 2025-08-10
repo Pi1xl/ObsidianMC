@@ -10,7 +10,9 @@ namespace mcx::LoggerID {
 	inline constexpr std::string_view CORE = "Core";
 	inline constexpr std::string_view CLIENT = "Client";
 	inline constexpr std::string_view SERVER = "Server";
+
 	inline constexpr std::string_view NETWORK = "Network";
+	inline constexpr std::string_view RENDER = "Render";
 
 	inline constexpr std::string_view MOD_PREFIX = "Mod.";
 
@@ -118,5 +120,6 @@ DEFINE_LOGGER(Core, mcx::LoggerID::CORE);
 DEFINE_LOGGER(Client, mcx::LoggerID::CLIENT);
 DEFINE_LOGGER(Server, mcx::LoggerID::SERVER);
 DEFINE_LOGGER(Network, mcx::LoggerID::NETWORK);
+DEFINE_LOGGER(Render, mcx::LoggerID::RENDER);
 
 #undef DEFINE_LOGGER

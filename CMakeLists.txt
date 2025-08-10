@@ -12,6 +12,7 @@ include_directories(src/Core/include)
 
 # Add subprojects
 add_subdirectory(src/Core)
+add_subdirectory(src/Render)
 add_subdirectory(src/Server)
 add_subdirectory(src/Client)
 add_subdirectory(src/Standalone)

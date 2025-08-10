@@ -6,7 +6,13 @@ add_library(ObsidianCore
         src/network/buffer/ByteBuffer.cpp
 )
 
-target_include_directories(ObsidianCore PUBLIC include)
+target_precompile_headers(ObsidianCore
+    PRIVATE src/pch/pch.h)
+
+target_include_directories(ObsidianCore
+    PUBLIC include
+    PRIVATE src/pch)
+
 target_link_libraries(ObsidianCore PUBLIC glm spdlog::spdlog nlohmann_json)
 
 target_include_directories(ObsidianCore PUBLIC

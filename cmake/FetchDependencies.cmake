@@ -27,3 +27,16 @@ FetchContent_Declare(
     GIT_TAG asio-1-28-0
 )
 FetchContent_MakeAvailable(asio)
+
+FetchContent_Declare(
+    glfw
+    GIT_REPOSITORY https://github.com/glfw/glfw.git
+    GIT_TAG latest
+)
+FetchContent_MakeAvailable(glfw)
+
+message(STATUS "GLFW source dir: ${glfw_SOURCE_DIR}")
+message(STATUS "GLFW binary dir: ${glfw_BINARY_DIR}")
+
+get_target_property(glfw_include_dirs glfw INTERFACE_INCLUDE_DIRECTORIES)
+message(STATUS "GLFW includes: ${glfw_include_dirs}")
