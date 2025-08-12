@@ -12,20 +12,20 @@ namespace mcx::render::detail {
 	{
 		GlfwScope()
 		{
-			if (!glfwInit())
-				throw std::runtime_error("Failed to initialize GLFW");
-
 			glfwSetErrorCallback([](int code, const char* message) {
 				Logger::Render::Error("GLFW Error {}: {}", code, message);
 			});
 
+			if (!glfwInit()) {
+				const char* error = nullptr;
+				glfwGetError(&error);
+				throw std::runtime_error("Failed to initialize GLFW: " + std::string(error ? error : "Unknown error"));
+			}
+
 			Logger::Render::Info("GLFW initialized successfully");
 		}
 
-		~GlfwScope()
-		{
-			glfwTerminate();
-		}
+		~GlfwScope() { glfwTerminate(); }
 
 		GlfwScope(const GlfwScope&) = delete;
 		GlfwScope& operator=(const GlfwScope&) = delete;

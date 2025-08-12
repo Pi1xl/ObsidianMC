@@ -94,10 +94,11 @@ int main()
 	while (!renderer.ShouldQuit())
 	{
 		renderer.PollEvents();
+		renderer.BeginFrame();
 
 		client.Tick();
 
-		renderer.SwapBuffers();
+		renderer.EndFrame();
 
 		std::this_thread::sleep_for(std::chrono::milliseconds(1));
 	}

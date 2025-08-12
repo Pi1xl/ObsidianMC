@@ -1,8 +1,9 @@
 #include "obsidian/render/Renderer.h"
 
-#include "obsidian/render/window/Window.h"
-
 #include "obsidian/core/Log.h"
+
+#include "VulkanContext.h"
+#include "obsidian/render/window/Window.h"
 
 namespace mcx::render {
 
@@ -10,6 +11,7 @@ namespace mcx::render {
 	{
 		RenderConfig Cfg{};
 		std::unique_ptr<Window> Window;
+		VulkanContext Vulkan;
 		bool IsInitialized = false;
 	};
 
@@ -34,7 +36,8 @@ namespace mcx::render {
 		Window::CreateInfo wci{ cfg.Width, cfg.Height, cfg.Title };
 		m_Impl->Window = std::make_unique<Window>(wci);
 
-		// TODO: Initialize graphics API (OpenGL, Vulkan, etc.)
+		m_Impl->Vulkan.Init(static_cast<GLFWwindow*>(m_Impl->Window->Handle()), m_Impl->Cfg.EnableValidation);
+		m_Impl->Vulkan.SetClearColor(0.12f, 0.12f, 0.14f);
 
 		m_Impl->IsInitialized = true;
 	}
@@ -45,7 +48,7 @@ namespace mcx::render {
 
 		Logger::Render::Info("Shutting down Renderer");
 
-		// TODO: Cleanup graphics API resources
+		m_Impl->Vulkan.Shutdown();
 
 		m_Impl->Window.reset();
 		m_Impl->IsInitialized = false;
@@ -70,15 +73,12 @@ namespace mcx::render {
 
 	void Renderer::BeginFrame()
 	{
-		// TODO: Acquire swapchain image, begin command buffer recording, etc.
+		m_Impl->Vulkan.BeginFrame();
 	}
 
 	void Renderer::EndFrame()
 	{
-		// TODO: Submit command buffer, present swapchain image, etc.
-
-		if (m_Impl->Window)
-			m_Impl->Window->SwapBuffers();
+		m_Impl->Vulkan.EndFrame();
 	}
 
 }

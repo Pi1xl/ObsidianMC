@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <cstdint>
 
 namespace mcx::render {
 
@@ -22,6 +23,8 @@ namespace mcx::render {
 
 		[[nodiscard]] bool ShouldClose() const;
 		void SetShouldClose(bool value) const;
+
+		[[nodiscard]] void* Handle() const;
 	private:
 		struct Impl;
 		std::unique_ptr<Impl> m_Impl;

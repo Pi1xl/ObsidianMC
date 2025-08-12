@@ -1,5 +1,6 @@
 #include "obsidian/Render/window/Window.h"
 
+#define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 
 #include "window/GlfwScope.h"
@@ -16,6 +17,8 @@ namespace mcx::render {
 		: m_Impl(std::make_unique<Impl>())
 	{
 		(void)detail::Glfw();
+
+		glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 
 		m_Impl->Handle = glfwCreateWindow(
 			static_cast<int>(ci.Width),
@@ -53,6 +56,11 @@ namespace mcx::render {
 	void Window::SetShouldClose(bool value) const
 	{
 		glfwSetWindowShouldClose(m_Impl->Handle, value);
+	}
+
+	void* Window::Handle() const
+	{
+		return m_Impl->Handle;
 	}
 
 }
