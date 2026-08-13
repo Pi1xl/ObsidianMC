@@ -36,6 +36,7 @@ namespace mcx::render {
 
 		// Small utilities
 		void RecordClearCmd(uint32_t imageIndex);
+		VkImageView CreateImageView(VkImage img, VkFormat fmt);
 	private:
 		bool m_ValidationEnabled = false;
 
@@ -56,6 +57,7 @@ namespace mcx::render {
 		VkFormat m_SwapFormat{};
 		VkExtent2D m_SwapExtent{};
 		std::vector<VkImage> m_SwapImages{};
+		std::vector<VkImageView> m_SwapImageViews{};
 
 		// Commands
 		VkCommandPool m_CommandPool = VK_NULL_HANDLE;

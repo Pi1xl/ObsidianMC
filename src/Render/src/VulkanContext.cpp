@@ -19,7 +19,7 @@ namespace mcx::render {
 
 	static std::vector<const char*> GetRequiredExtensions()
 	{
-		uint32_t count = 0; 
+		uint32_t count = 0;
 		const char** req = glfwGetRequiredInstanceExtensions(&count);
 		std::vector<const char*> exts(req, req + count);
 #ifndef NDEBUG
@@ -50,6 +50,20 @@ namespace mcx::render {
 		if (m_InFlight) vkDestroyFence(m_Device, m_InFlight, nullptr);
 
 		if (m_CommandPool) vkDestroyCommandPool(m_Device, m_CommandPool, nullptr);
+
+		if (!m_SwapImageViews.empty())
+		{
+			for (auto view : m_SwapImageViews)
+				vkDestroyImageView(m_Device, view, nullptr);
+			m_SwapImageViews.clear();
+		}
+
+		if (!m_SwapImages.empty())
+		{
+			for (auto img : m_SwapImages)
+				vkDestroyImage(m_Device, img, nullptr);
+			m_SwapImages.clear();
+		}
 
 		if (m_Swapchain) vkDestroySwapchainKHR(m_Device, m_Swapchain, nullptr);
 
@@ -206,6 +220,7 @@ namespace mcx::render {
 
 		VkPhysicalDeviceVulkan13Features v13{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
 		v13.synchronization2 = VK_TRUE;
+		v13.dynamicRendering = VK_TRUE;
 
 		const char* exts = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
 
@@ -218,9 +233,9 @@ namespace mcx::render {
 		dci.enabledExtensionCount = 1;
 		dci.ppEnabledExtensionNames = &exts;
 #ifndef NDEBUG
-		const char* layers[] = { "VK_LAYER_KHRONOS_validation" };
+		constexpr std::array<const char*, 2> layers = { "VK_LAYER_KHRONOS_validation" };
 		dci.enabledLayerCount = 1;
-		dci.ppEnabledLayerNames = layers;
+		dci.ppEnabledLayerNames = layers.data();
 #endif
 
 		VK_CHECK(vkCreateDevice(m_PhysicalDevice, &dci, nullptr, &m_Device));
@@ -304,6 +319,10 @@ namespace mcx::render {
 		VK_CHECK(vkGetSwapchainImagesKHR(m_Device, m_Swapchain, &got, nullptr));
 		m_SwapImages.resize(got);
 		VK_CHECK(vkGetSwapchainImagesKHR(m_Device, m_Swapchain, &got, m_SwapImages.data()));
+
+		m_SwapImageViews.resize(got); // m_SwapImages.size() == got
+		for (size_t i = 0; i < got; ++i)
+			m_SwapImageViews[i] = CreateImageView(m_SwapImages[i], m_SwapFormat);
 	}
 
 	void VulkanContext::CreateCommandResources()
@@ -377,6 +396,19 @@ namespace mcx::render {
 		vkCmdPipelineBarrier2(m_CommandBuffer, &dep2);
 
 		VK_CHECK(vkEndCommandBuffer(m_CommandBuffer));
+	}
+
+	VkImageView VulkanContext::CreateImageView(VkImage img, VkFormat fmt)
+	{
+		VkImageViewCreateInfo ci{ VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
+		ci.image = img;
+		ci.viewType = VK_IMAGE_VIEW_TYPE_2D;
+		ci.format = fmt;
+		ci.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+
+		VkImageView view;
+		VK_CHECK(vkCreateImageView(m_Device, &ci, nullptr, &view));
+		return view;
 	}
 
 }

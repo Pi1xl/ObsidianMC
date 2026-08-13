@@ -3,6 +3,7 @@
 #include <memory>
 
 #include <asio.hpp>
+#include <glm/glm.hpp>
 
 #include "obsidian/core/Log.h"
 #include "obsidian/core/Version.h"

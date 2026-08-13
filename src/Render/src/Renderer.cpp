@@ -81,4 +81,9 @@ namespace mcx::render {
 		m_Impl->Vulkan.EndFrame();
 	}
 
+	void Renderer::SetClearColor(float r, float g, float b, float a)
+	{
+		m_Impl->Vulkan.SetClearColor(r, g, b, a);
+	}
+
 }

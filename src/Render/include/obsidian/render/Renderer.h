@@ -29,6 +29,8 @@ namespace mcx::render {
 
 		void BeginFrame();
 		void EndFrame();
+
+		void SetClearColor(float r, float g, float b, float a = 1.0f);
 	private:
 		struct Impl;
 		std::unique_ptr<Impl> m_Impl;
